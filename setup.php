@@ -1,4 +1,5 @@
 <?php
+// Jednorazowa instalacja przez przegladarke: otworz /setup.php.
 session_start();
 
 $blad = '';
@@ -6,11 +7,13 @@ $gotowe = false;
 $zainstalowano = false;
 $pdo = null;
 
+// Gdy na serwerze brakuje SQLite, pokazujemy czytelny blad zamiast wyjatku PHP.
 if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $blad = 'Brakuje rozszerzenia pdo_sqlite w PHP. Poproś administratora hostingu o jego włączenie.';
 } else {
     try {
         require 'baza.php';
+        // Po zalozeniu dowolnego konta instalator nie pozwala zakladac nastepnego.
         $czyJestTabela = $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'uzytkownicy'")->fetchColumn();
         if ($czyJestTabela) {
             $zainstalowano = (int) $pdo->query('SELECT COUNT(*) FROM uzytkownicy')->fetchColumn() > 0;
@@ -39,7 +42,8 @@ if (!$zainstalowano && $blad === '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nazwa TEXT NOT NULL,
                 czas TEXT NOT NULL DEFAULT "Do ustalenia",
-                cena INTEGER NOT NULL CHECK (cena > 0)
+                cena INTEGER NOT NULL CHECK (cena > 0),
+                popularnosc INTEGER NOT NULL DEFAULT 0
             )');
             $pdo->exec('CREATE TABLE IF NOT EXISTS uzytkownicy (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,18 +51,19 @@ if (!$zainstalowano && $blad === '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 haslo_hash TEXT NOT NULL
             )');
 
+            // Zakladamy konto wylacznie przy pustej tabeli uzytkownikow.
             if ((int) $pdo->query('SELECT COUNT(*) FROM uzytkownicy')->fetchColumn() > 0) {
                 $pdo->rollBack();
                 $zainstalowano = true;
             } else {
                 // Te same cztery uslugi co w projekcie z poprzedniego laboratorium.
                 if ((int) $pdo->query('SELECT COUNT(*) FROM uslugi')->fetchColumn() === 0) {
-                    $z = $pdo->prepare('INSERT INTO uslugi (nazwa, czas, cena) VALUES (:nazwa, :czas, :cena)');
+                    $z = $pdo->prepare('INSERT INTO uslugi (nazwa, czas, cena, popularnosc) VALUES (:nazwa, :czas, :cena, :popularnosc)');
                     $startowe = [
-                        ['nazwa' => 'Przegląd podstawowy', 'czas' => '1 dzień', 'cena' => 120],
-                        ['nazwa' => 'Przegląd generalny', 'czas' => '2–3 dni', 'cena' => 250],
-                        ['nazwa' => 'Centrowanie koła', 'czas' => 'Od ręki / 1 dzień', 'cena' => 50],
-                        ['nazwa' => 'Wymiana dętki / opony', 'czas' => 'Od ręki', 'cena' => 30]
+                        ['nazwa' => 'Przegląd podstawowy', 'czas' => '1 dzień', 'cena' => 120, 'popularnosc' => 45],
+                        ['nazwa' => 'Przegląd generalny', 'czas' => '2–3 dni', 'cena' => 250, 'popularnosc' => 10],
+                        ['nazwa' => 'Centrowanie koła', 'czas' => 'Od ręki / 1 dzień', 'cena' => 50, 'popularnosc' => 15],
+                        ['nazwa' => 'Wymiana dętki / opony', 'czas' => 'Od ręki', 'cena' => 30, 'popularnosc' => 30]
                     ];
                     foreach ($startowe as $usluga) {
                         $z->execute($usluga);
