@@ -1,9 +1,14 @@
 <?php
-require 'auth.php';
+require 'auth.php';     // 1. strażnik
 require 'baza.php';
 
+// Token dla żądań fetch POST (formularz HTML nadal działa bez JavaScriptu).
+if (empty($_SESSION['token_api'])) {
+    $_SESSION['token_api'] = bin2hex(random_bytes(32));
+}
+
 $blad = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') { // 2. obsługa formularzy
     $akcja = $_POST['akcja'] ?? '';
 
     if ($akcja === 'dodaj') {
@@ -14,10 +19,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $czas = 'Do ustalenia';
         }
 
-        if ($nazwa !== '' && strlen($nazwa) <= 100 && strlen($czas) <= 80 && $cena > 0) {
+        if ($nazwa !== '' && strlen($nazwa) <= 100 && strlen($czas) <= 80 && $cena > 0) { // sprawdź
             $z = $pdo->prepare('INSERT INTO uslugi (nazwa, czas, cena) VALUES (:nazwa, :czas, :cena)');
-            $z->execute(['nazwa' => $nazwa, 'czas' => $czas, 'cena' => $cena]);
-            header('Location: admin.php?ok=dodano');
+            $z->execute(['nazwa' => $nazwa, 'czas' => $czas, 'cena' => $cena]); // zapisz
+            header('Location: admin.php?ok=dodano'); // PRG: F5 nie dodaje ponownie
             exit;
         }
         $blad = 'Podaj nazwę (do 100 znaków), czas (do 80 znaków) i cenę większą od zera.';
@@ -48,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// 3. lista usług; zachowujemy także kolumnę „czas” z poprzedniej wersji.
 $uslugi = $pdo->query('SELECT id, nazwa, czas, cena FROM uslugi ORDER BY nazwa')->fetchAll();
 ?>
 <!DOCTYPE html>
@@ -60,6 +66,7 @@ $uslugi = $pdo->query('SELECT id, nazwa, czas, cena FROM uslugi ORDER BY nazwa')
           integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
           crossorigin="anonymous">
     <link rel="stylesheet" href="panel.css">
+    <script src="admin.js" defer></script>
 </head>
 <body class="panel-body">
 <nav class="navbar navbar-dark navbar-szprycha">
@@ -98,6 +105,7 @@ $uslugi = $pdo->query('SELECT id, nazwa, czas, cena FROM uslugi ORDER BY nazwa')
         <div class="alert alert-danger" role="alert"><?= htmlspecialchars($blad, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
 
+    <div id="admin-status" class="alert d-none" role="status" aria-live="polite"></div>
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="card panel-card shadow-sm">
@@ -106,7 +114,7 @@ $uslugi = $pdo->query('SELECT id, nazwa, czas, cena FROM uslugi ORDER BY nazwa')
                     <div class="table-responsive">
                         <table class="table table-striped mb-0">
                             <thead><tr><th>Usługa</th><th>Czas realizacji</th><th>Cena</th><th>Akcja</th></tr></thead>
-                            <tbody>
+                            <tbody id="lista-uslug">
                             <?php foreach ($uslugi as $usluga): ?>
                                 <tr>
                                     <td><?= htmlspecialchars($usluga['nazwa'], ENT_QUOTES, 'UTF-8') ?></td>
@@ -135,7 +143,7 @@ $uslugi = $pdo->query('SELECT id, nazwa, czas, cena FROM uslugi ORDER BY nazwa')
                         </table>
                     </div>
                     <?php if (!$uslugi): ?>
-                        <p class="p-3 mb-0">Nie ma jeszcze żadnych usług.</p>
+                        <p id="brak-uslug" class="p-3 mb-0">Nie ma jeszcze żadnych usług.</p>
                     <?php endif; ?>
                 </div>
             </div>
@@ -144,8 +152,9 @@ $uslugi = $pdo->query('SELECT id, nazwa, czas, cena FROM uslugi ORDER BY nazwa')
             <div class="card panel-card shadow-sm">
                 <div class="card-header">Dodaj usługę</div>
                 <div class="card-body">
-                    <form method="post">
+                    <form method="post" id="formularz-dodaj">
                         <input type="hidden" name="akcja" value="dodaj">
+                        <input type="hidden" name="token_api" value="<?= htmlspecialchars($_SESSION['token_api'], ENT_QUOTES, 'UTF-8') ?>">
                         <div class="mb-3">
                             <label for="nazwa" class="form-label">Nazwa</label>
                             <input id="nazwa" name="nazwa" class="form-control" required maxlength="100">
