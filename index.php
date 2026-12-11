@@ -70,6 +70,10 @@ $uslugi = $pdo->query('SELECT nazwa, czas, cena FROM uslugi ORDER BY cena')->fet
         </section>
         <section id="cennik">
             <h2>Cennik usług</h2>
+            <div class="cennik-filtr">
+                <label for="max">Maksymalna cena (zł)</label>
+                <input id="max" type="number" min="0" step="1" inputmode="numeric" placeholder="Bez limitu">
+            </div>
             <p id="status" role="status" aria-live="polite"></p>
             <table>
                 <thead>
@@ -89,6 +93,11 @@ $uslugi = $pdo->query('SELECT nazwa, czas, cena FROM uslugi ORDER BY cena')->fet
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            <div class="cennik-wykres">
+                <h3>Popularność usług</h3>
+                <svg id="wykres" viewBox="0 0 600 100" role="img" aria-label="Wykres popularności usług"></svg>
+                <p>Wartości popularności są przykładowe.</p>
+            </div>
         </section>
     </main>
     <footer id="kontakt">
